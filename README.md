@@ -11,6 +11,16 @@
 
 ---
 
+## 界面预览
+
+| 魈·SIM自动解锁 设置界面 | 魈守护 主界面（示例邮箱已打码） |
+| --- | --- |
+| ![xsim 设置界面](docs/screenshots/ui_xsim_settings.png) | ![魈守护主界面](docs/screenshots/ui_guard_main.png) |
+
+- 详细图文使用说明：[docs/USAGE.md](docs/USAGE.md)
+
+---
+
 ## 功能特性
 
 ### 1. 魈·SIM自动解锁（`xsim`）

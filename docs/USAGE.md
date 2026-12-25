@@ -9,6 +9,7 @@
 
 | 组件 | 作用 | 安装位置 |
 | --- | --- | --- |
+| 短信转发器（SmsForwarder，第三方开源） | 监听短信/来电/通知并按规则转发到邮箱等；APK 已打包在 `third_party/smsforwarder/` | 普通 App（需授予短信/通知权限） |
 | 魈·SIM自动解锁（xsim） | LSPosed 模块：开机自动输入 SIM 卡 PIN（每次开机仅 1 次，防锁卡） | 普通 App + LSPosed 作用域「系统界面」 |
 | 魈守护（xiaoguard） | 短信转发器保活/自动修复 + QQ 邮箱关键词远程指令 + 远程重启后自动输锁屏密码 | 普通 App（需 root） |
 | `xgsim_remote_unlock.sh` | 远程重启后自动输入一次锁屏密码（仅远程重启触发） | `/data/adb/service.d/`（root 755） |

@@ -30,7 +30,7 @@
 | 组件 | 最低系统 | 目标系统 | 架构 | 额外依赖 |
 | --- | --- | --- | --- | --- |
 | `xsim` 1.7（魈·SIM自动解锁） | Android 8.0（API 26） | Android 13（API 33） | 通用（无 native 库） | LSPosed（Zygisk，libxposed API 102）；**Hook 路径针对 ColorOS / 一加 SystemUI 的 `KeyguardSimPinView`、`BaseKeyguardSimView` 编写** |
-| `xiaoguard` 1.4（魈守护） | Android 8.0（API 26） | Android 13（API 33） | 通用（无 native 库） | root / Magisk 脚本；前台服务、通知与电池优化白名单；QQ 邮箱 IMAP/SMTP |
+| `xiaoguard` 1.5（魈守护） | Android 8.0（API 26） | Android 13（API 33） | 通用（无 native 库） | root / Magisk 脚本；前台服务、通知与电池优化白名单；QQ 邮箱 IMAP/SMTP |
 | `SmsForwarder` 3.5.0（第三方） | Android 4.4（API 19） | Android 13（API 33） | **仅 `arm64-v8a`** | 短信、通知权限；实际转发通道由用户配置 |
 
 ### 功能与环境的对应关系
@@ -63,7 +63,7 @@
 
 ### 发行版（免编译）
 
-无需自行构建时，可直接在 [Releases](../../releases/latest) 下载 **`xiao-guard-v1.7.zip`**，内含三个 APK（xsim 1.7、魈守护 1.4、SmsForwarder 官方版）、Magisk 开机脚本、使用说明与[解压与安装说明](https://github.com/xushanzhenxun2233/xiao-guard/releases/tag/v1.7)。解压后按说明依次安装即可，详见发行包内 `解压与安装说明.md`。
+无需自行构建时，可直接在 [Releases](../../releases/latest) 下载 **`xiao-guard-v1.7.zip`**，内含三个 APK（xsim 1.7、魈守护 1.5、SmsForwarder 官方版）、Magisk 开机脚本、使用说明与[解压与安装说明](https://github.com/xushanzhenxun2233/xiao-guard/releases/tag/v1.7)。解压后按说明依次安装即可，详见发行包内 `解压与安装说明.md`。
 
 ---
 
@@ -83,6 +83,7 @@
 - 远程重启后自动解锁：仅通过邮件指令「魈守护 重启手机」触发——重启前写入 `pending_remote_unlock=true` 与 root-only 临时密码文件，开机后由 Magisk 脚本输入一次锁屏密码进入桌面；**本地开机/重启不会输入锁屏密码**。
 - 锁屏密码可在 App 内更改（「锁屏密码」输入框，密码圆点显示、不回填明文、留空不修改），并与 SIM PIN 一样加密存储（`guard.xml` 中为密文）。
 - 邮箱授权码、邮箱账号等均在 App 内填写，不写入代码。
+- **不出现在多任务列表**：主界面与拍照透明页声明了 `excludeFromRecents="true"`，不会在系统「最近任务」中留下卡片；守护前台服务照常运行，仍可从桌面图标打开设置。
 - **熄屏/后台防冻结**：ColorOS HANS/OFreezer 会在熄屏约 10 秒后把后台进程冻进 `do_freezer_trap`，root 广播与 `start-foreground-service` 都无法解冻，只有系统闹钟能触发 `unfreeze(reason: Alarm)`。守护内置 **8 秒精确闹钟**（`ACTION_KEEPALIVE`）持续保持进程解冻，并按检查间隔触发**强制查邮件闹钟**（`ACTION_CHECK_MAIL`），配合 `WakeLock` 保证熄屏状态下也能正常收指令；同时移除了「按 UID 大小跳过新邮件」的旧基线判断，避免 QQ 邮箱 UID 复用导致漏执行。
 
 ### 3. Magisk 开机脚本（`scripts/`）

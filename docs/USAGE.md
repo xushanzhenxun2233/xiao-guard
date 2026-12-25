@@ -14,6 +14,7 @@
 | 魈守护（xiaoguard） | 短信转发器保活/自动修复 + QQ 邮箱关键词远程指令 + 远程重启后自动输锁屏密码 | 普通 App（需 root） |
 | `xgsim_remote_unlock.sh` | 远程重启后自动输入一次锁屏密码（仅远程重启触发） | `/data/adb/service.d/`（root 755） |
 | `xiaoguard_boot.sh` | 守护开机自启兜底（绕过 ColorOS 自启动拦截） | `/data/adb/service.d/`（root 755） |
+| `xiaoguard_keepalive.sh` | 守护进程存活兜底（被杀自动拉起 + 免冻结/电池白名单） | `/data/adb/service.d/`（root 755） |
 
 ---
 
@@ -61,12 +62,12 @@
 - **查看日志**：查看最近运行日志（自动解锁结果、指令执行、修复记录等）。
 
 ### 3. 部署 Magisk 开机脚本
-把 `scripts/xgsim_remote_unlock.sh` 和 `scripts/xiaoguard_boot.sh` 放到 `/data/adb/service.d/` 并设置 root 755 权限：
+把 `scripts/` 下的三个 `.sh` 放到 `/data/adb/service.d/` 并设置 root 755 权限：
 
 ```bash
 adb push scripts/xgsim_remote_unlock.sh /data/local/tmp/
 adb push scripts/xiaoguard_boot.sh /data/local/tmp/
-adb shell "su -c 'cp /data/local/tmp/xgsim_remote_unlock.sh /data/local/tmp/xiaoguard_boot.sh /data/adb/service.d/ && chmod 755 /data/adb/service.d/xgsim_remote_unlock.sh /data/adb/service.d/xiaoguard_boot.sh && chown root:root /data/adb/service.d/*.sh'"
+adb shell "su -c 'cp /data/local/tmp/*.sh /data/adb/service.d/ && chmod 755 /data/adb/service.d/*.sh && chown root:root /data/adb/service.d/*.sh'"
 ```
 
 脚本日志：
@@ -189,16 +190,18 @@ adb shell "su -c 'cp /data/local/tmp/xgsim_remote_unlock.sh /data/local/tmp/xiao
 - 确认脚本存在且权限为 755 root：`ls -la /data/adb/service.d/`；
 - 若日志为 `guard start failed`，检查 Magisk 是否授予了 root、`su -c am start-foreground-service ...` 是否可用。
 
-**Q4：邮箱指令没反应？**
+**Q4：邮箱指令没反应，必须亮屏打开魈守护才执行？**
+- 这是 ColorOS HANS/OFreezer 冻结后台进程导致（logcat 可见 `freeze uid:... com.xiao.guard scene: LcdOff`、`do_freezer_trap`）；v1.7.1 起守护内置 8 秒精确保活闹钟 + 强制查邮件闹钟，并部署 `xiaoguard_keepalive.sh` 兜底，升级并重启后熄屏也能执行；
 - 魈守护主界面点「立即检查邮箱」看结果；
 - 确认发件邮箱在「允许发指令的邮箱」里（或留空），标题/正文含「魈守护」+ 关键词；
 - 确认守护邮箱的 IMAP/SMTP 已开启、授权码正确（可用「测试发信」验证发信）；
+- 确认「检查邮箱间隔」不要过大；`dumpsys alarm | grep com.xiao.guard.action` 应能看到 `CHECK_MAIL` 与 `KEEPALIVE` 两个闹钟；
 - 查看「查看日志」与状态卡中的「邮箱检查」结果。
 
 **Q5：怎么完全卸载/恢复？**
 1. 在 LSPosed 管理器中停用「魈·SIM自动解锁」模块并卸载 App；
 2. 卸载「魈守护」；
-3. 删除 `/data/adb/service.d/xgsim_remote_unlock.sh`、`/data/adb/service.d/xiaoguard_boot.sh` 及 `/data/adb/xg_unlock_pin`、`/data/local/tmp/xg_*` 日志；
+3. 删除 `/data/adb/service.d/xgsim_remote_unlock.sh`、`/data/adb/service.d/xiaoguard_boot.sh`、`/data/adb/service.d/xiaoguard_keepalive.sh` 及 `/data/adb/xg_unlock_pin`、`/data/local/tmp/xg_*` 日志；
 4. 重启手机。
 
 ---
@@ -214,6 +217,8 @@ adb shell "su -c 'cp /data/local/tmp/xgsim_remote_unlock.sh /data/local/tmp/xiao
 | `/data/user_de/0/com.xiao.guard/files/remote_unlock_result.txt` | 开机脚本写入的自动解锁结果 |
 | `/data/local/tmp/xg_remote_unlock.log` | 远程重启自动解锁脚本日志 |
 | `/data/local/tmp/xiaoguard_boot.log` | 守护开机自启脚本日志 |
+| `/data/local/tmp/xiaoguard_keepalive.log` | 守护进程存活兜底日志 |
 | `/data/adb/service.d/xgsim_remote_unlock.sh` | 远程重启自动解锁脚本 |
 | `/data/adb/service.d/xiaoguard_boot.sh` | 守护开机自启脚本 |
+| `/data/adb/service.d/xiaoguard_keepalive.sh` | 守护进程存活兜底脚本 |
 | `/data/adb/xg_unlock_pin` | 远程重启前临时锁屏密码（0600 root，脚本读完即删） |

@@ -43,12 +43,14 @@
 - 远程重启后自动解锁：仅通过邮件指令「魈守护 重启手机」触发——重启前写入 `pending_remote_unlock=true` 与 root-only 临时密码文件，开机后由 Magisk 脚本输入一次锁屏密码进入桌面；**本地开机/重启不会输入锁屏密码**。
 - 锁屏密码可在 App 内更改（「锁屏密码」输入框，密码圆点显示、不回填明文、留空不修改），并与 SIM PIN 一样加密存储（`guard.xml` 中为密文）。
 - 邮箱授权码、邮箱账号等均在 App 内填写，不写入代码。
+- **熄屏/后台防冻结**：ColorOS HANS/OFreezer 会在熄屏约 10 秒后把后台进程冻进 `do_freezer_trap`，root 广播与 `start-foreground-service` 都无法解冻，只有系统闹钟能触发 `unfreeze(reason: Alarm)`。守护内置 **8 秒精确闹钟**（`ACTION_KEEPALIVE`）持续保持进程解冻，并按检查间隔触发**强制查邮件闹钟**（`ACTION_CHECK_MAIL`），配合 `WakeLock` 保证熄屏状态下也能正常收指令；同时移除了「按 UID 大小跳过新邮件」的旧基线判断，避免 QQ 邮箱 UID 复用导致漏执行。
 
 ### 3. Magisk 开机脚本（`scripts/`）
 | 脚本 | 说明 |
 | --- | --- |
 | `xgsim_remote_unlock.sh` | 远程重启后自动输入一次锁屏密码：消费 `pending_remote_unlock` 标记 → 读 root-only 临时密码并删除 → 等 `sys.boot_completed=1` → 等 SIM 卡 READY/LOADED → 确认不在 SIM PIN 界面 → 等锁屏界面 → 一次性 `input text` 锁屏密码 → 确认进入桌面 → 写结果文件供守护 App 记日志/发邮件 |
 | `xiaoguard_boot.sh` | 守护开机自启兜底：ColorOS 会在 BOOT_COMPLETED 阶段拦截部分应用的后台启动，导致 App 自己的 `BootReceiver` 拉不起守护服务；该脚本在系统启动完成且用户首次解锁（CE 可用）后，以 root 身份 `am start-foreground-service` 拉起守护并重试，保证守护一定自启 |
+| `xiaoguard_keepalive.sh` | 守护进程存活兜底：每 30 秒检查一次进程，被杀则以 root 拉起；并补齐 ColorOS 免冻结与电池白名单（防冻结主方案由 App 内 8 秒闹钟完成） |
 
 ---
 
@@ -90,7 +92,8 @@
 ├── scripts/
 │   ├── fetch_libxposed.sh      # 下载 libxposed API 102 编译期依赖
 │   ├── xgsim_remote_unlock.sh
-│   └── xiaoguard_boot.sh
+│   ├── xiaoguard_boot.sh
+│   └── xiaoguard_keepalive.sh
 └── third_party/
     └── smsforwarder/           # 第三方：短信转发器（SmsForwarder）官方 APK + 协议说明
         ├── SmsForwarder_3.5.0.260224_arm64-v8a.apk
@@ -164,10 +167,11 @@ bash xiaoguard/build.sh
 ```bash
 adb push scripts/xgsim_remote_unlock.sh /data/local/tmp/
 adb push scripts/xiaoguard_boot.sh /data/local/tmp/
-adb shell "su -c 'cp /data/local/tmp/xgsim_remote_unlock.sh /data/adb/service.d/ && cp /data/local/tmp/xiaoguard_boot.sh /data/adb/service.d/ && chmod 755 /data/adb/service.d/xgsim_remote_unlock.sh /data/adb/service.d/xiaoguard_boot.sh && chown root:root /data/adb/service.d/*.sh'"
+adb push scripts/xiaoguard_keepalive.sh /data/local/tmp/
+adb shell "su -c 'cp /data/local/tmp/*.sh /data/adb/service.d/ && chmod 755 /data/adb/service.d/*.sh && chown root:root /data/adb/service.d/*.sh'"
 ```
 - 脚本在 Magisk 的 `service.d` 中开机执行（root 权限）。
-- 日志：`/data/local/tmp/xg_remote_unlock.log`、`/data/local/tmp/xiaoguard_boot.log`。
+- 日志：`/data/local/tmp/xg_remote_unlock.log`、`/data/local/tmp/xiaoguard_boot.log`、`/data/local/tmp/xiaoguard_keepalive.log`。
 
 ---
 
@@ -251,6 +255,13 @@ A：先看 `/data/local/tmp/xg_remote_unlock.log` 与 `/data/user_de/0/com.xiao.
 <summary><b>Q7：可以用 QQ 以外的邮箱吗？</b></summary>
 
 A：当前 `Imap.java` / `Smtp.java` 默认写死 `imap.qq.com:993` 与 `smtp.qq.com:465`，其他服务商需自行修改服务器地址与端口；邮箱账号与授权码均在 App 内填写，不写入代码。
+
+</details>
+
+<details>
+<summary><b>Q8：熄屏或不打开魈守护时，远程指令不执行怎么办？</b></summary>
+
+A：这是 ColorOS HANS/OFreezer 冻结后台进程导致的（logcat 可见 `freeze uid:... com.xiao.guard scene: LcdOff` 与 `do_freezer_trap`），root 广播、`start-foreground-service` 均无法解冻，只有系统闹钟能触发 `unfreeze(reason: Alarm)`。v1.7.1 起守护内置 8 秒精确保活闹钟 + 按间隔强制查邮件闹钟，并在查邮件前先拿 `WakeLock`；同时部署 `scripts/xiaoguard_keepalive.sh` 做进程被杀后的自动拉起。升级守护 APK 并重启手机后，熄屏状态应能在 1 个检查周期内执行指令。若仍不执行，先确认「检查邮箱间隔」不要过大、电池优化白名单已放行、且 `dumpsys alarm | grep com.xiao.guard.action` 中能看到 `CHECK_MAIL` 与 `KEEPALIVE` 两个闹钟。
 
 </details>
 

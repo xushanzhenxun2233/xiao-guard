@@ -1,5 +1,13 @@
 # 更新记录
 
+## v1.7.1（2026-12-25）
+
+- 修复 ColorOS 熄屏/后台时邮件远控指令不执行：定位为 HANS/OFreezer 在熄屏约 10 秒后将守护进程冻入 `do_freezer_trap`，而原有 60 秒闹钟只触发体检（`ACTION_CHECK`），IMAP 轮询线程在冻结期间停摆，必须亮屏打开 App 解冻后才执行。
+- `GuardService`：新增 8 秒精确闹钟 `ACTION_KEEPALIVE`（持续触发 `unfreeze(reason: Alarm)`），并将原闹钟改为 `ACTION_CHECK_MAIL`（强制查邮件 + 体检）；`doMail()` 进入即先持 `WakeLock(120000)`；移除 `u <= lastUid` 的旧基线过滤，避免 QQ 邮箱 IMAP UID 复用导致新指令被静默跳过。
+- `GuardReceiver`：闹钟广播期间补一份短时 `WakeLock` 桥接到前台服务。
+- `scripts/xiaoguard_keepalive.sh`：新增 Magisk 进程存活兜底（每 30 秒检查，被杀自动拉起；补齐免冻结与电池白名单）。
+- README 补充防冻结说明与常见问题 Q8。
+
 ## v1.7（2026-12-25）
 
 - 发布免编译整合包 [`xiao-guard-v1.7.zip`](https://github.com/xushanzhenxun2233/xiao-guard/releases/download/v1.7/xiao-guard-v1.7.zip)，包含 xsim 1.7、魈守护 1.3、SmsForwarder 官方 APK、Magisk 脚本、使用说明、解压与安装说明及 SHA-256 校验值。

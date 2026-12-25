@@ -32,6 +32,7 @@ public class GuardService extends Service {
     public static final String ACTION_STOP = "com.xiao.guard.action.STOP";
     public static final String ACTION_CHECK = "com.xiao.guard.action.CHECK";
     public static final String ACTION_CHECK_MAIL = "com.xiao.guard.action.CHECK_MAIL";
+    public static final String ACTION_KEEPALIVE = "com.xiao.guard.action.KEEPALIVE";
     public static final String ACTION_REPAIR = "com.xiao.guard.action.REPAIR";
     public static final String ACTION_RESTART_FORWARDER = "com.xiao.guard.action.RESTART_FORWARDER";
     public static final String CHANNEL_ID = "guard";
@@ -144,8 +145,16 @@ public class GuardService extends Service {
                         } catch (Throwable t) {
                             prefs.addLog("邮箱检查异常: " + t);
                         }
+                        try {
+                            doHealth(true);
+                        } catch (Throwable t) {
+                            prefs.addLog("体检异常: " + t);
+                        }
                     }
                 });
+            } else if (ACTION_KEEPALIVE.equals(a)) {
+                // root 保活脚本每 15s 拉起一次：仅重排闹钟，避免被 ColorOS OFreezer 冻结
+                scheduleWatchdog();
             } else if (ACTION_REPAIR.equals(a)) {
                 ex.execute(new Runnable() {
                     @Override
@@ -404,6 +413,9 @@ public class GuardService extends Service {
     // ---------------- 邮箱指令 ----------------
 
     private void doMail(boolean force) {
+        // 先拿 WakeLock 再判断是否忙碌：ColorOS 熄屏冻结发生在闹钟广播结束后约 10s，
+        // 尽早持锁可让 IMAP/SMTP 完整跑完，不会被冻结在半路。
+        acquireWake(120000);
         long now = System.currentTimeMillis();
         long interval = prefs.intervalMin() * 60000L;
         if (!force && now - lastMailAt < interval) return;
@@ -416,7 +428,6 @@ public class GuardService extends Service {
         }
         mailBusy = true;
         lastMailAt = now;
-        acquireWake(60000);
         Imap imap = null;
         try {
             imap = new Imap(email, code);
@@ -424,8 +435,9 @@ public class GuardService extends Service {
             List<String> uids = imap.unseenUids();
             int total = uids.size();
             int handled = 0;
-            long base;
-            if (!prefs.hasBaseline(email)) {
+            long base = 0;
+            boolean firstRun = !prefs.hasBaseline(email);
+            if (firstRun) {
                 // 首次接入：把当前已有未读邮件记为基线，不处理历史邮件
                 long mx = 0;
                 for (String s : uids) {
@@ -436,9 +448,10 @@ public class GuardService extends Service {
                 }
                 prefs.setLastUid(email, mx);
                 base = mx;
-            } else {
-                base = prefs.lastUid(email);
             }
+            // 注意：QQ 邮箱 IMAP UID 并非严格单调递增（邮件删除/归档后可能复用），
+            // 不能再用 u <= lastUid 过滤新邮件，否则新指令会被静默跳过。
+            // 首次接入用基线跳过历史未读；之后仅凭 UNSEEN + processedUid 去重。
             long maxUid = base;
             for (int idx = total - 1; idx >= 0; idx--) {
                 String uid = uids.get(idx);
@@ -449,7 +462,7 @@ public class GuardService extends Service {
                     continue;
                 }
                 if (u > maxUid) maxUid = u;
-                if (u <= base) continue;
+                if (firstRun && u <= base) continue;
                 if (prefs.isProcessedUid(uid)) continue;
                 Imap.Mail m = imap.fetch(uid);
                 if (m == null) {
@@ -817,17 +830,32 @@ public class GuardService extends Service {
         try {
             AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
             if (am == null) return;
-            Intent i = new Intent(this, GuardReceiver.class).setAction(ACTION_CHECK);
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
-            PendingIntent pi = PendingIntent.getBroadcast(this, 100, i, flags);
-            long at = System.currentTimeMillis() + 60000L;
             boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
-            if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
-            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            long now = System.currentTimeMillis();
+
+            // 闹钟 1：按检查间隔强制查邮件（doMail(true)）+ 体检
+            Intent mail = new Intent(this, GuardReceiver.class).setAction(ACTION_CHECK_MAIL);
+            PendingIntent piMail = PendingIntent.getBroadcast(this, 100, mail, flags);
+            long period = Math.max(30000L, Math.min(60000L, prefs.intervalMin() * 60000L));
+            setAlarm(am, piMail, now + period, exact);
+
+            // 闹钟 2：8 秒轻量保活。ColorOS HANS/OFreezer 在熄屏后约 10 秒把进程
+            // 冻进 do_freezer_trap，root 广播/启动服务都无法解冻，只有系统闹钟会
+            // 触发 unfreeze(reason: Alarm)。8 秒一次让进程始终处于解冻状态，
+            // 保证邮箱轮询线程与远控指令在熄屏/后台也能正常执行。
+            Intent keep = new Intent(this, GuardReceiver.class).setAction(ACTION_KEEPALIVE);
+            PendingIntent piKeep = PendingIntent.getBroadcast(this, 101, keep, flags);
+            setAlarm(am, piKeep, now + 8000L, exact);
         } catch (Throwable t) {
             prefs.addLog("设置守护闹钟失败: " + t);
         }
+    }
+
+    private static void setAlarm(AlarmManager am, PendingIntent pi, long at, boolean exact) {
+        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
     }
 
     private void acquireWake(long ms) {

@@ -1,5 +1,11 @@
 # 更新记录
 
+## v1.7.2（2026-12-25）
+
+- `xiaoguard` 升级到 1.4：新增「自定义检查邮箱间隔（秒，最短 10 秒）」开关，可填 10–3600 秒；关闭开关时维持原分钟间隔（默认 3 分钟）。主界面状态卡显示当前生效间隔。
+- `GuardService` 拆分 `scheduleMailAlarm()` 与 `scheduleKeepAlive()`：修复两个闹钟互相推迟重排的问题；查邮件闹钟周期按 `mailIntervalMs()` 生效（自定义模式最短 10 秒），8 秒防冻结闹钟独立运行；`ACTION_CHECK_MAIL` 中的体检改为节流调用，避免高频查邮件时反复执行 root 体检。
+- `Prefs` 新增 `customInterval()` / `intervalSec()` / `mailIntervalMs()`；`MainActivity` 新增开关与秒数输入框并联动启用状态。
+
 ## v1.7.1（2026-12-25）
 
 - 修复 ColorOS 熄屏/后台时邮件远控指令不执行：定位为 HANS/OFreezer 在熄屏约 10 秒后将守护进程冻入 `do_freezer_trap`，而原有 60 秒闹钟只触发体检（`ACTION_CHECK`），IMAP 轮询线程在冻结期间停摆，必须亮屏打开 App 解冻后才执行。

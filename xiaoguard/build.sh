@@ -18,7 +18,7 @@ echo "[1/7] aapt2 compile"
 
 echo "[2/7] aapt2 link"
 "$BT/aapt2.exe" link -o "$B/base.apk" -I "$AJ" --manifest "$PRJ/AndroidManifest.xml" --java "$B/gen" \
-  --min-sdk-version 26 --target-sdk-version 33 --version-code 4 --version-name 1.3 "$B/res.zip"
+  --min-sdk-version 26 --target-sdk-version 33 --version-code 5 --version-name 1.4 "$B/res.zip"
 
 echo "[3/7] javac"
 SRCS=$(find "$PRJ/src" "$B/gen" -name "*.java")

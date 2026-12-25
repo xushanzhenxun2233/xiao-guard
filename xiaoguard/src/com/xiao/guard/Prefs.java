@@ -128,7 +128,28 @@ public class Prefs {
             return 3;
         }
     }
-    public void setIntervalMin(int v) { sp.edit().putString("interval_min", String.valueOf(v)).apply(); }
+    public void setIntervalMin(int v) { sp.edit().putString("interval_min", String.valueOf(Math.max(1, v))).apply(); }
+
+    /** 是否启用自定义秒级邮箱检查间隔（最短 10 秒） */
+    public boolean customInterval() { return sp.getBoolean("custom_interval", false); }
+    public void setCustomInterval(boolean v) { sp.edit().putBoolean("custom_interval", v).apply(); }
+
+    /** 自定义检查间隔（秒），范围 10–3600，默认 10 秒 */
+    public int intervalSec() {
+        try {
+            return Math.max(10, Math.min(3600, Integer.parseInt(sp.getString("interval_sec", "10").trim())));
+        } catch (Exception e) {
+            return 10;
+        }
+    }
+    public void setIntervalSec(int v) {
+        sp.edit().putString("interval_sec", String.valueOf(Math.max(10, Math.min(3600, v)))).apply();
+    }
+
+    /** 统一邮箱检查间隔（毫秒）：自定义模式按秒，否则按分钟 */
+    public long mailIntervalMs() {
+        return customInterval() ? intervalSec() * 1000L : intervalMin() * 60000L;
+    }
 
     public boolean autoRepair() { return sp.getBoolean("auto_repair", true); }
     public void setAutoRepair(boolean v) { sp.edit().putBoolean("auto_repair", v).apply(); }

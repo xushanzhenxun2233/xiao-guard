@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -30,8 +31,8 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private Prefs prefs;
-    private EditText etEmail, etCode, etAllow, etInterval, etPin;
-    private CheckBox cbRepair, cbAlert, cbReply;
+    private EditText etEmail, etCode, etAllow, etInterval, etIntervalSec, etPin;
+    private CheckBox cbCustomInterval, cbRepair, cbAlert, cbReply;
     private TextView tvStatus, tvLog, tvMailInfo;
     private volatile boolean rootOk = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -76,6 +77,13 @@ public class MainActivity extends Activity {
         if (iv != null) {
             try { prefs.setIntervalMin(Math.max(1, Integer.parseInt(iv.trim()))); changed = true; } catch (Exception ignored) { }
         }
+        if (it.hasExtra("custom_interval")) {
+            prefs.setCustomInterval(it.getBooleanExtra("custom_interval", false)); changed = true;
+        }
+        String is = it.getStringExtra("interval_sec");
+        if (is != null) {
+            try { prefs.setIntervalSec(Integer.parseInt(is.trim())); changed = true; } catch (Exception ignored) { }
+        }
         if (it.hasExtra("start") && it.getBooleanExtra("start", false)) {
             loadFields();
             startGuard();
@@ -119,7 +127,15 @@ public class MainActivity extends Activity {
         etEmail = addEdit(root, "QQ邮箱账号", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         etCode = addEdit(root, "IMAP/SMTP 授权码（QQ邮箱设置-账户里生成）", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         etAllow = addEdit(root, "允许发指令的邮箱（可选，多个用逗号分隔）", InputType.TYPE_CLASS_TEXT);
-        etInterval = addEdit(root, "检查邮箱间隔（分钟，默认 3）", InputType.TYPE_CLASS_NUMBER);
+        etInterval = addEdit(root, "检查邮箱间隔（分钟，默认 3；开启下方开关后此项不生效）", InputType.TYPE_CLASS_NUMBER);
+        cbCustomInterval = addCheck(root, "自定义检查邮箱间隔（秒，最短 10 秒）");
+        etIntervalSec = addEdit(root, "间隔秒数（10–3600，默认 10）", InputType.TYPE_CLASS_NUMBER);
+        cbCustomInterval.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                applyIntervalUi(isChecked);
+            }
+        });
 
         addLabel(root, "锁屏密码（远程重启后自动解锁用，仅数字）");
         etPin = addEdit(root, "未设置，请输入锁屏密码（仅数字）", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
@@ -269,6 +285,9 @@ public class MainActivity extends Activity {
         etCode.setText(prefs.code());
         etAllow.setText(prefs.allowFrom());
         etInterval.setText(String.valueOf(prefs.intervalMin()));
+        cbCustomInterval.setChecked(prefs.customInterval());
+        etIntervalSec.setText(String.valueOf(prefs.intervalSec()));
+        applyIntervalUi(prefs.customInterval());
         // 锁屏密码绝不回填明文，只提示是否已设置
         etPin.setText("");
         etPin.setHint(prefs.hasPin() ? "已设置（" + prefs.pin().length() + " 位，留空表示不修改）" : "未设置，请输入锁屏密码（仅数字）");
@@ -288,6 +307,17 @@ public class MainActivity extends Activity {
         }
         if (m < 1) m = 1;
         prefs.setIntervalMin(m);
+        boolean custom = cbCustomInterval.isChecked();
+        prefs.setCustomInterval(custom);
+        int sec = 10;
+        try {
+            sec = Integer.parseInt(etIntervalSec.getText().toString().trim());
+        } catch (Exception ignored) {
+        }
+        if (sec < 10) sec = 10;
+        if (sec > 3600) sec = 3600;
+        prefs.setIntervalSec(sec);
+        applyIntervalUi(custom);
         String newPin = etPin.getText().toString().trim();
         if (!newPin.isEmpty()) {
             if (newPin.matches("[0-9]{4,12}")) {
@@ -301,6 +331,13 @@ public class MainActivity extends Activity {
         prefs.setAutoRepair(cbRepair.isChecked());
         prefs.setAlertMail(cbAlert.isChecked());
         prefs.setReplyMail(cbReply.isChecked());
+    }
+
+    private void applyIntervalUi(boolean custom) {
+        etIntervalSec.setEnabled(custom);
+        etIntervalSec.setTextColor(Color.parseColor(custom ? "#111827" : "#9CA3AF"));
+        etInterval.setEnabled(!custom);
+        etInterval.setTextColor(Color.parseColor(custom ? "#9CA3AF" : "#111827"));
     }
 
     private void startGuard() {
@@ -402,6 +439,9 @@ public class MainActivity extends Activity {
         sb.append("守护服务: ").append(alive ? "运行中" : (prefs.running() ? "已停止（待唤醒）" : "已停止")).append('\n');
         sb.append("Root 权限: ").append(rootOk ? "已授权" : "未授权/未检测").append('\n');
         sb.append("邮箱账号: ").append(prefs.email().isEmpty() ? "未配置" : prefs.email()).append('\n');
+        sb.append("检查间隔: ").append(prefs.customInterval()
+                ? (prefs.intervalSec() + " 秒（自定义）")
+                : (prefs.intervalMin() + " 分钟")).append('\n');
         sb.append("最近体检: ").append(fmt(prefs.lastCheck())).append('\n');
         sb.append("转发器状态: ").append(prefs.lastStatus().replace('\n', ' ')).append('\n');
         sb.append("邮箱检查: ").append(fmt(prefs.lastMailCheck())).append(" · ").append(prefs.lastMailResult());

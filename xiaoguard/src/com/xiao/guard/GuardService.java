@@ -122,10 +122,10 @@ public class GuardService extends Service {
             return START_NOT_STICKY;
         }
         prefs.setRunning(true);
-        scheduleWatchdog();
         final ScheduledExecutorService ex = exec;
         if (ex != null) {
             if (ACTION_CHECK.equals(a)) {
+                scheduleWatchdog();
                 ex.execute(new Runnable() {
                     @Override
                     public void run() {
@@ -137,6 +137,8 @@ public class GuardService extends Service {
                     }
                 });
             } else if (ACTION_CHECK_MAIL.equals(a)) {
+                // 只重排查邮件闹钟，不要重排 8 秒保活闹钟（否则两个闹钟会互相推迟）
+                scheduleMailAlarm();
                 ex.execute(new Runnable() {
                     @Override
                     public void run() {
@@ -146,16 +148,17 @@ public class GuardService extends Service {
                             prefs.addLog("邮箱检查异常: " + t);
                         }
                         try {
-                            doHealth(true);
+                            doHealth(false);
                         } catch (Throwable t) {
                             prefs.addLog("体检异常: " + t);
                         }
                     }
                 });
             } else if (ACTION_KEEPALIVE.equals(a)) {
-                // root 保活脚本每 15s 拉起一次：仅重排闹钟，避免被 ColorOS OFreezer 冻结
-                scheduleWatchdog();
+                // 8 秒精确闹钟：只重排自己，持续触发 ColorOS unfreeze(reason: Alarm)
+                scheduleKeepAlive();
             } else if (ACTION_REPAIR.equals(a)) {
+                scheduleWatchdog();
                 ex.execute(new Runnable() {
                     @Override
                     public void run() {
@@ -167,6 +170,7 @@ public class GuardService extends Service {
                     }
                 });
             } else if (ACTION_RESTART_FORWARDER.equals(a)) {
+                scheduleWatchdog();
                 ex.execute(new Runnable() {
                     @Override
                     public void run() {
@@ -177,6 +181,8 @@ public class GuardService extends Service {
                         }
                     }
                 });
+            } else {
+                scheduleWatchdog();
             }
         }
         return START_STICKY;
@@ -417,7 +423,7 @@ public class GuardService extends Service {
         // 尽早持锁可让 IMAP/SMTP 完整跑完，不会被冻结在半路。
         acquireWake(120000);
         long now = System.currentTimeMillis();
-        long interval = prefs.intervalMin() * 60000L;
+        long interval = prefs.mailIntervalMs();
         if (!force && now - lastMailAt < interval) return;
         if (mailBusy) return;
         String email = prefs.email();
@@ -827,29 +833,43 @@ public class GuardService extends Service {
     }
 
     private void scheduleWatchdog() {
+        scheduleMailAlarm();
+        scheduleKeepAlive();
+    }
+
+    private void scheduleMailAlarm() {
         try {
             AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
             if (am == null) return;
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
             boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
-            long now = System.currentTimeMillis();
-
-            // 闹钟 1：按检查间隔强制查邮件（doMail(true)）+ 体检
             Intent mail = new Intent(this, GuardReceiver.class).setAction(ACTION_CHECK_MAIL);
             PendingIntent piMail = PendingIntent.getBroadcast(this, 100, mail, flags);
-            long period = Math.max(30000L, Math.min(60000L, prefs.intervalMin() * 60000L));
-            setAlarm(am, piMail, now + period, exact);
+            // 自定义秒级模式最短 10 秒；默认分钟模式沿用用户设置的分钟数
+            long period = Math.max(10000L, Math.min(3600000L, prefs.mailIntervalMs()));
+            setAlarm(am, piMail, System.currentTimeMillis() + period, exact);
+        } catch (Throwable t) {
+            prefs.addLog("设置查邮件闹钟失败: " + t);
+        }
+    }
 
-            // 闹钟 2：8 秒轻量保活。ColorOS HANS/OFreezer 在熄屏后约 10 秒把进程
+    private void scheduleKeepAlive() {
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+            boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+            // 8 秒轻量保活。ColorOS HANS/OFreezer 在熄屏后约 10 秒把进程
             // 冻进 do_freezer_trap，root 广播/启动服务都无法解冻，只有系统闹钟会
             // 触发 unfreeze(reason: Alarm)。8 秒一次让进程始终处于解冻状态，
             // 保证邮箱轮询线程与远控指令在熄屏/后台也能正常执行。
             Intent keep = new Intent(this, GuardReceiver.class).setAction(ACTION_KEEPALIVE);
             PendingIntent piKeep = PendingIntent.getBroadcast(this, 101, keep, flags);
-            setAlarm(am, piKeep, now + 8000L, exact);
+            setAlarm(am, piKeep, System.currentTimeMillis() + 8000L, exact);
         } catch (Throwable t) {
-            prefs.addLog("设置守护闹钟失败: " + t);
+            prefs.addLog("设置保活闹钟失败: " + t);
         }
     }
 

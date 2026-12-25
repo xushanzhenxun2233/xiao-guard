@@ -1,7 +1,7 @@
 # 魈·SIM自动解锁 + 魈守护 使用说明
 
 > 适用设备：一加 Ace Pro（ColorOS 13 / Android 13，已 root，已安装 Magisk 与 LSPosed，启用 Zygisk）。
-> 组件版本：`魈·SIM自动解锁（xsim）1.7`、`魈守护（xiaoguard）1.3`、Magisk 脚本 `xgsim_remote_unlock.sh` + `xiaoguard_boot.sh` + `xiaoguard_keepalive.sh`。
+> 组件版本：`魈·SIM自动解锁（xsim）1.7`、`魈守护（xiaoguard）1.4`、Magisk 脚本 `xgsim_remote_unlock.sh` + `xiaoguard_boot.sh` + `xiaoguard_keepalive.sh`。
 
 ---
 
@@ -12,7 +12,7 @@
 | 实测机型 / 系统 | 一加 Ace Pro（`OnePlus PGP110`）、ColorOS `13.1.0.184(CN01)` / Android 13（API 33）、`arm64-v8a` |
 | 必要环境 | 已 root + Magisk（`/data/adb/service.d`）+ LSPosed（Zygisk，libxposed API 102）；手机可访问 `imap.qq.com:993` / `smtp.qq.com:465` |
 | xsim 1.7 | minSdk 26（Android 8.0+），targetSdk 33；Hook 针对 ColorOS / 一加 SystemUI 的 `KeyguardSimPinView`、`BaseKeyguardSimView` |
-| xiaoguard 1.3 | minSdk 26（Android 8.0+），targetSdk 33；需 root + 电池白名单；已内置 ColorOS HANS/OFreezer 防冻结（8 秒精确闹钟） |
+| xiaoguard 1.4 | minSdk 26（Android 8.0+），targetSdk 33；需 root + 电池白名单；已内置 ColorOS HANS/OFreezer 防冻结（8 秒精确闹钟） |
 | SmsForwarder 3.5.0 | minSdk 19（Android 4.4+），targetSdk 33；**仅 `arm64-v8a`** 64 位 |
 
 **功能依赖**：SIM PIN 自动输入仅适配 ColorOS / 一加；开机自启、远程重启自动输入锁屏密码、解锁/截图/拍照/屏幕常亮需要 root + Magisk 脚本；充电功率/上限指令依赖设备已安装的对应充电控制模块（如 `charge-limit`）；前置拍照需相机权限。
@@ -61,7 +61,7 @@
 | 远程指令邮箱（Pro 上的 QQ 邮箱账号） | 守护使用的 QQ 邮箱账号，如 `your-account@qq.com`（需开启 IMAP/SMTP 服务） |
 | IMAP/SMTP 授权码 | QQ 邮箱设置 → 账户 → 生成授权码（不是 QQ 密码），密码圆点显示 |
 | 允许发指令的邮箱 | 允许给守护发指令的邮箱，多个用逗号分隔；留空则默认只允许上面的守护邮箱自己 |
-| 检查邮箱间隔（分钟） | 建议 1–3 分钟 |
+| 检查邮箱间隔（分钟） | 默认 3 分钟，建议 1–3 分钟；勾选「自定义检查邮箱间隔（秒，最短 10 秒）」后可填 10–3600 秒（最短 10 秒），此时分钟输入框置灰 |
 | **锁屏密码（远程重启后自动解锁用，仅数字）** | 手机锁屏密码（4–12 位数字）。已设置时显示「已设置（6 位，留空表示不修改）」，**留空不修改**，输入新密码才覆盖；界面不回显明文 |
 | 转发器异常时自动修复并重启 | 建议勾选 |
 | 自动修复后发邮件通知我 | 建议勾选 |

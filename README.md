@@ -30,7 +30,7 @@
 | 组件 | 最低系统 | 目标系统 | 架构 | 额外依赖 |
 | --- | --- | --- | --- | --- |
 | `xsim` 1.7（魈·SIM自动解锁） | Android 8.0（API 26） | Android 13（API 33） | 通用（无 native 库） | LSPosed（Zygisk，libxposed API 102）；**Hook 路径针对 ColorOS / 一加 SystemUI 的 `KeyguardSimPinView`、`BaseKeyguardSimView` 编写** |
-| `xiaoguard` 1.3（魈守护） | Android 8.0（API 26） | Android 13（API 33） | 通用（无 native 库） | root / Magisk 脚本；前台服务、通知与电池优化白名单；QQ 邮箱 IMAP/SMTP |
+| `xiaoguard` 1.4（魈守护） | Android 8.0（API 26） | Android 13（API 33） | 通用（无 native 库） | root / Magisk 脚本；前台服务、通知与电池优化白名单；QQ 邮箱 IMAP/SMTP |
 | `SmsForwarder` 3.5.0（第三方） | Android 4.4（API 19） | Android 13（API 33） | **仅 `arm64-v8a`** | 短信、通知权限；实际转发通道由用户配置 |
 
 ### 功能与环境的对应关系
@@ -63,7 +63,7 @@
 
 ### 发行版（免编译）
 
-无需自行构建时，可直接在 [Releases](../../releases/latest) 下载 **`xiao-guard-v1.7.zip`**，内含三个 APK（xsim 1.7、魈守护 1.3、SmsForwarder 官方版）、Magisk 开机脚本、使用说明与[解压与安装说明](https://github.com/xushanzhenxun2233/xiao-guard/releases/tag/v1.7)。解压后按说明依次安装即可，详见发行包内 `解压与安装说明.md`。
+无需自行构建时，可直接在 [Releases](../../releases/latest) 下载 **`xiao-guard-v1.7.zip`**，内含三个 APK（xsim 1.7、魈守护 1.4、SmsForwarder 官方版）、Magisk 开机脚本、使用说明与[解压与安装说明](https://github.com/xushanzhenxun2233/xiao-guard/releases/tag/v1.7)。解压后按说明依次安装即可，详见发行包内 `解压与安装说明.md`。
 
 ---
 
@@ -198,7 +198,7 @@ bash xiaoguard/build.sh
 2. 填写：
    - 远程指令邮箱（QQ 邮箱账号）与 IMAP/SMTP 授权码
    - 允许发指令的邮箱（可选，多个用逗号分隔）
-   - 检查邮箱间隔（分钟）
+   - 检查邮箱间隔（分钟，默认 3）；勾选「自定义检查邮箱间隔（秒，最短 10 秒）」后可改为秒级间隔（10–3600 秒，默认 10 秒），分钟输入框自动置灰
    - **锁屏密码**（仅数字，远程重启后自动解锁用；已设置时留空表示不修改）
 3. 点击「保存并启动守护」，按提示授予通知、相机等权限。
 4. 邮箱远控要求手机可访问 `imap.qq.com:993` / `smtp.qq.com:465`（其他邮箱服务商需自行修改 `Imap.java` / `Smtp.java` 中的服务器地址）。
@@ -299,7 +299,14 @@ A：当前 `Imap.java` / `Smtp.java` 默认写死 `imap.qq.com:993` 与 `smtp.qq
 </details>
 
 <details>
-<summary><b>Q8：熄屏或不打开魈守护时，远程指令不执行怎么办？</b></summary>
+<summary><b>Q8：怎么把邮箱检查间隔调到 10 秒？</b></summary>
+
+A：在「魈守护」主界面勾选「自定义检查邮箱间隔（秒，最短 10 秒）」，填入 10–3600 秒后点「保存并启动守护」即可；主界面状态卡会显示当前生效的间隔（如 `10 秒（自定义）`）。关闭该开关后恢复按分钟检查。注意：间隔越短 IMAP 连接越频繁，过短可能触发邮箱服务器限流，建议日常使用 30–60 秒或 1 分钟。
+
+</details>
+
+<details>
+<summary><b>Q9：熄屏或不打开魈守护时，远程指令不执行怎么办？</b></summary>
 
 A：这是 ColorOS HANS/OFreezer 冻结后台进程导致的（logcat 可见 `freeze uid:... com.xiao.guard scene: LcdOff` 与 `do_freezer_trap`），root 广播、`start-foreground-service` 均无法解冻，只有系统闹钟能触发 `unfreeze(reason: Alarm)`。v1.7.1 起守护内置 8 秒精确保活闹钟 + 按间隔强制查邮件闹钟，并在查邮件前先拿 `WakeLock`；同时部署 `scripts/xiaoguard_keepalive.sh` 做进程被杀后的自动拉起。升级守护 APK 并重启手机后，熄屏状态应能在 1 个检查周期内执行指令。若仍不执行，先确认「检查邮箱间隔」不要过大、电池优化白名单已放行、且 `dumpsys alarm | grep com.xiao.guard.action` 中能看到 `CHECK_MAIL` 与 `KEEPALIVE` 两个闹钟。
 

@@ -21,6 +21,10 @@
 
 - 详细图文使用说明：[docs/USAGE.md](docs/USAGE.md)
 
+### 发行版（免编译）
+
+无需自行构建时，可直接在 [Releases](../../releases/latest) 下载 **`xiao-guard-v1.7.zip`**，内含三个 APK（xsim 1.7、魈守护 1.3、SmsForwarder 官方版）、Magisk 开机脚本、使用说明与[解压与安装说明](https://github.com/xushanzhenxun2233/xiao-guard/releases/tag/v1.7)。解压后按说明依次安装即可，详见发行包内 `解压与安装说明.md`。
+
 ---
 
 ## 功能特性
@@ -196,6 +200,59 @@ adb shell "su -c 'cp /data/local/tmp/xgsim_remote_unlock.sh /data/adb/service.d/
 - **本地重启不输入锁屏密码**：只有邮件指令「重启手机」写入 `pending_remote_unlock=true` 后，开机脚本才会执行自动解锁。
 - **明文风险提示**：`Secret.java` 使用内置混淆密钥的 AES-128-ECB，目的是避免配置文件中出现明文、界面不回显明文，并非抵御逆向的强安全方案；如需要更高安全性请改用 Android Keystore（注意首次解锁前的可用性限制）。
 - 截图、拍照、邮箱远控等功能会涉及个人隐私，请仅在自己的设备上合法合规使用。
+
+---
+
+## 常见问题
+
+<details>
+<summary><b>Q1：为什么本地重启没有自动输入锁屏密码？</b></summary>
+
+A：这是刻意设计。只有邮件指令「魈守护 重启手机」才会写入 `pending_remote_unlock=true` 与 root-only 临时密码文件；本地开机/重启不会触发自动解锁，避免误触与密码尝试次数累积。
+
+</details>
+
+<details>
+<summary><b>Q2：开机卡在 SIM PIN 界面，会自动用锁屏密码尝试吗？</b></summary>
+
+A：不会。`xgsim_remote_unlock.sh` 会先等 `gsm.sim.state` 为 READY/LOADED（明确排除 `NOT_READY`），并通过 `uiautomator dump` 确认不在 SIM PIN 界面；若是 SIM PIN 界面则直接跳过，写结果文件告知「SIM PIN 尚未解锁」，SIM PIN 由 `xsim` 模块单独处理。
+
+</details>
+
+<details>
+<summary><b>Q3：为什么 SIM PIN 每次开机只提交一次？</b></summary>
+
+A：防锁卡。提交前先在 SystemUI 的 DE 目录落盘 `xg_sim_tried_<boot_id>` 标记，最多提交 1 次，失败即停不重试；远程解锁脚本同样只尝试一次锁屏密码。
+
+</details>
+
+<details>
+<summary><b>Q4：守护 App 开机没有自启怎么办？</b></summary>
+
+A：ColorOS 会在 `BOOT_COMPLETED` 阶段拦截部分新装应用的后台启动，导致 App 自身的 `BootReceiver` 拉不起服务。部署 `scripts/xiaoguard_boot.sh` 到 `/data/adb/service.d/` 后，系统启动完成且 CE 可用时会以 root `am start-foreground-service` 兜底拉起并重试；排查看 `/data/local/tmp/xiaoguard_boot.log`。
+
+</details>
+
+<details>
+<summary><b>Q5：怎么修改 SIM PIN 或锁屏密码？会不会明文保存？</b></summary>
+
+A：在「魈·SIM自动解锁」设置页或「魈守护」主界面输入新 PIN / 锁屏密码保存即可；已设置时输入框不回填明文，留空表示不修改。两者均以 AES 加密后保存（密文前缀 `e1:`），配置与界面都不出现明文；但 `Secret.java` 使用内置混淆密钥，仅防明文泄露，不是抵御逆向的强安全方案。
+
+</details>
+
+<details>
+<summary><b>Q6：远程重启后没收到「已自动输入锁屏密码」回执？</b></summary>
+
+A：先看 `/data/local/tmp/xg_remote_unlock.log` 与 `/data/user_de/0/com.xiao.guard/files/remote_unlock_result.txt`。守护服务 `doHealth()` 会补发结果邮件；常见原因是 SIM 卡未 READY、仍停在 SIM PIN 界面或系统策略干扰焦点判断，结果文件会写明具体原因与当前焦点。
+
+</details>
+
+<details>
+<summary><b>Q7：可以用 QQ 以外的邮箱吗？</b></summary>
+
+A：当前 `Imap.java` / `Smtp.java` 默认写死 `imap.qq.com:993` 与 `smtp.qq.com:465`，其他服务商需自行修改服务器地址与端口；邮箱账号与授权码均在 App 内填写，不写入代码。
+
+</details>
 
 ---
 

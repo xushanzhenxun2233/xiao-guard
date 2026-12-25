@@ -1,0 +1,16 @@
+# build outputs
+build/
+*.apk
+*.idsig
+
+# signing keys (never commit)
+*.jks
+*.keystore
+
+# fetched compile-time dependency
+xsim/lib/
+
+# local toolchains / scratch
+tools/
+*.log
+.DS_Store

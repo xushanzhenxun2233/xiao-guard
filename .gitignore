@@ -1,6 +1,7 @@
 # build outputs
 build/
 *.apk
+!third_party/smsforwarder/*.apk
 *.idsig
 
 # signing keys (never commit)

@@ -9,6 +9,8 @@
 
 > 本项目仅为个人设备自动化学习与自用整理，按「现状」提供，不保证适用于其他机型或系统版本。
 
+> 短信转发由第三方开源项目 **SmsForwarder（短信转发器）** 完成，官方 APK 已打包在 [`third_party/smsforwarder/`](third_party/smsforwarder/)（BSD 2-Clause，原作者 pppscn，未修改）。
+
 ---
 
 ## 界面预览
@@ -81,10 +83,15 @@
 │       ├── FrontCamera.java / CaptureActivity.java
 │       ├── Root.java / BootReceiver.java / GuardReceiver.java
 │       └── ...
-└── scripts/
-    ├── fetch_libxposed.sh      # 下载 libxposed API 102 编译期依赖
-    ├── xgsim_remote_unlock.sh
-    └── xiaoguard_boot.sh
+├── scripts/
+│   ├── fetch_libxposed.sh      # 下载 libxposed API 102 编译期依赖
+│   ├── xgsim_remote_unlock.sh
+│   └── xiaoguard_boot.sh
+└── third_party/
+    └── smsforwarder/           # 第三方：短信转发器（SmsForwarder）官方 APK + 协议说明
+        ├── SmsForwarder_3.5.0.260224_arm64-v8a.apk
+        ├── LICENSE
+        └── README.md
 ```
 
 ---
@@ -132,6 +139,12 @@ bash xiaoguard/build.sh
 2. 在 LSPosed 管理器中启用模块，作用域勾选 **系统界面（com.android.systemui）**（模块声明了静态作用域，通常会自动勾选）。
 3. 打开「魈·SIM自动解锁」设置：开启开关，填写 SIM 卡 1 PIN（卡 2 可选），选择卡槽模式（不确定选「自动识别」），保存。
 4. 重启手机验证：开机应自动提交 SIM PIN 并进入系统；日志位于 `/data/user_de/0/com.android.systemui/files/xg_sim_unlock.log`（同时写入 LSPosed 日志）。
+
+### 1.5 短信转发器（SmsForwarder，第三方）
+1. 安装 `third_party/smsforwarder/SmsForwarder_3.5.0.260224_arm64-v8a.apk`（或从上游 [Releases](https://github.com/pppscn/SmsForwarder/releases) 下载最新版）。
+2. 打开 App，按需授予短信、通知、通话等权限，配置「发送通道」（如 QQ 邮箱 SMTP）与「转发规则」（如短信 → 邮箱）。
+3. 在系统设置中允许其自启动/后台运行；「魈守护」会定时体检并在异常时自动重启它。
+4. 本目录 APK 为上游官方签名版本，未做任何修改；版权归原作者 pppscn 所有，协议为 BSD 2-Clause。
 
 ### 2. 魈守护（xiaoguard）
 1. 安装 `XiaoGuard.apk`，打开 App。

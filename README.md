@@ -13,6 +13,46 @@
 
 ---
 
+## 支持机型与系统要求
+
+### 实测环境
+
+| 项目 | 实测值 |
+| --- | --- |
+| 机型 | 一加 Ace Pro（`OnePlus PGP110`） |
+| 系统 | ColorOS `13.1.0.184(CN01)` / Android 13（API 33） |
+| 架构 | `arm64-v8a`（仅 64 位） |
+| 必要环境 | 已 root + Magisk（`/data/adb/service.d` 可执行）+ LSPosed（Zygisk 模式，libxposed API 102） |
+| 网络 | 可访问 `imap.qq.com:993` 与 `smtp.qq.com:465` |
+
+### 各组件兼容范围
+
+| 组件 | 最低系统 | 目标系统 | 架构 | 额外依赖 |
+| --- | --- | --- | --- | --- |
+| `xsim` 1.7（魈·SIM自动解锁） | Android 8.0（API 26） | Android 13（API 33） | 通用（无 native 库） | LSPosed（Zygisk，libxposed API 102）；**Hook 路径针对 ColorOS / 一加 SystemUI 的 `KeyguardSimPinView`、`BaseKeyguardSimView` 编写** |
+| `xiaoguard` 1.3（魈守护） | Android 8.0（API 26） | Android 13（API 33） | 通用（无 native 库） | root / Magisk 脚本；前台服务、通知与电池优化白名单；QQ 邮箱 IMAP/SMTP |
+| `SmsForwarder` 3.5.0（第三方） | Android 4.4（API 19） | Android 13（API 33） | **仅 `arm64-v8a`** | 短信、通知权限；实际转发通道由用户配置 |
+
+### 功能与环境的对应关系
+
+| 功能 | 依赖条件 |
+| --- | --- |
+| 开机自动输入 SIM PIN | 仅 ColorOS / 一加 SystemUI（已实测）；其他品牌 ROM 的锁屏视图类名不同，需自行适配 Hook |
+| 邮箱远控、短信转发器保活/体检 | Android 8.0+ 通用，需配置 QQ 邮箱与电池白名单 |
+| 熄屏/后台仍执行远控指令 | 已针对 ColorOS HANS/OFreezer 做 8 秒精确闹钟防冻结；其他 ROM 的后台限制策略不同，需自行确认 |
+| 开机自启、远程重启后自动输锁屏密码、解锁/截图/拍照/屏幕常亮 | **必须有 root 与 Magisk `service.d` 脚本** |
+| 充电功率限制 / 充电上限 / 档位 | 依赖设备上已安装的对应充电控制模块（如 `charge-limit`），非所有机型具备 |
+| 前置摄像头拍照 | 需设备具备前置摄像头并授予相机权限 |
+
+### 未验证 / 不支持
+
+- **仅在一加 Ace Pro + ColorOS 13 / Android 13 实测通过**；Android 14/15、ColorOS 14/15 及其他品牌 ROM 未实测，`minSdk 26` 只代表可安装，SystemUI Hook 与后台冻结行为需自行验证。
+- **无 root / 无 Magisk / 无 LSPosed**：无法使用 SIM PIN 自动输入、开机脚本兜底、远程重启自动解锁、解锁/截图/充电控制等 root 功能；邮箱远控也会受 ROM 后台限制影响。
+- **仅 32 位或 x86 架构设备**不支持 SmsForwarder（该 APK 仅含 `arm64-v8a`）。
+- **iOS、HarmonyOS NEXT 等非 Android 系统不支持**。
+
+---
+
 ## 界面预览
 
 | 魈·SIM自动解锁 设置界面 | 魈守护 主界面（示例邮箱已打码） |

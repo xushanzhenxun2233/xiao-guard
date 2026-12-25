@@ -1,7 +1,23 @@
 # 魈·SIM自动解锁 + 魈守护 使用说明
 
 > 适用设备：一加 Ace Pro（ColorOS 13 / Android 13，已 root，已安装 Magisk 与 LSPosed，启用 Zygisk）。
-> 组件版本：`魈·SIM自动解锁（xsim）1.7`、`魈守护（xiaoguard）1.3`、Magisk 脚本 `xgsim_remote_unlock.sh` + `xiaoguard_boot.sh`。
+> 组件版本：`魈·SIM自动解锁（xsim）1.7`、`魈守护（xiaoguard）1.3`、Magisk 脚本 `xgsim_remote_unlock.sh` + `xiaoguard_boot.sh` + `xiaoguard_keepalive.sh`。
+
+---
+
+## 〇、支持机型与系统
+
+| 项目 | 说明 |
+| --- | --- |
+| 实测机型 / 系统 | 一加 Ace Pro（`OnePlus PGP110`）、ColorOS `13.1.0.184(CN01)` / Android 13（API 33）、`arm64-v8a` |
+| 必要环境 | 已 root + Magisk（`/data/adb/service.d`）+ LSPosed（Zygisk，libxposed API 102）；手机可访问 `imap.qq.com:993` / `smtp.qq.com:465` |
+| xsim 1.7 | minSdk 26（Android 8.0+），targetSdk 33；Hook 针对 ColorOS / 一加 SystemUI 的 `KeyguardSimPinView`、`BaseKeyguardSimView` |
+| xiaoguard 1.3 | minSdk 26（Android 8.0+），targetSdk 33；需 root + 电池白名单；已内置 ColorOS HANS/OFreezer 防冻结（8 秒精确闹钟） |
+| SmsForwarder 3.5.0 | minSdk 19（Android 4.4+），targetSdk 33；**仅 `arm64-v8a`** 64 位 |
+
+**功能依赖**：SIM PIN 自动输入仅适配 ColorOS / 一加；开机自启、远程重启自动输入锁屏密码、解锁/截图/拍照/屏幕常亮需要 root + Magisk 脚本；充电功率/上限指令依赖设备已安装的对应充电控制模块（如 `charge-limit`）；前置拍照需相机权限。
+
+**未验证 / 不支持**：Android 14/15 与 ColorOS 14/15、其他品牌 ROM 未实测（`minSdk 26` 仅代表可安装，SystemUI Hook 与后台冻结策略需自行验证）；无 root/Magisk/LSPosed、仅 32 位或 x86 架构、iOS / HarmonyOS NEXT 均不支持完整功能。
 
 ---
 
